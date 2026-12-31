@@ -98,6 +98,21 @@ def detect_format_currency(num_fmt: str | None) -> str | None:
     return detect_currency(stripped)
 
 
+RANGE_NUM = r"\d(?:[\d,]*\d)?(?:\.\d+)?(?:[eE][+-]?\d+)?"
+NUMERIC_RANGE_RE = re.compile(
+    rf"{RANGE_NUM}\s*(?:{CURR_PATTERN}|pcs|pc|sets?|cartons?|ctns?|个|只|件|台|套|组|箱)?"
+    rf"\s*[-‐‑‒–—―−~至]\s*(?:{CURR_PATTERN}\s*)?{RANGE_NUM}",
+    re.I,
+)
+
+
+def has_numeric_range(val) -> bool:
+    if val is None or isinstance(val, (int, float, Decimal)):
+        return False
+    s = unicodedata.normalize("NFKC", str(val))
+    return NUMERIC_RANGE_RE.search(PCT_RE.sub(" ", s)) is not None
+
+
 def parse_money(val):
     if val is None:
         return None, None
@@ -105,6 +120,8 @@ def parse_money(val):
     if not s or s.upper() in {"-", "N/A", "TBD", "***"}:
         return None, None
     curr = detect_currency(s)
+    if has_numeric_range(s):
+        return None, curr
     cleaned = PCT_RE.sub(" ", s)
     num_str = None
     if curr:
@@ -433,6 +450,12 @@ def main():
         flags = ["MERGED_SKU"] if was_merged else []
         if qty_raw is not None and QTY_RANGE_RE.search(str(qty_raw)):
             flags.append("QTY_RANGE")
+        range_fields = [
+            k for k in ("price", "qty", "total")
+            if idx[k] is not None and has_numeric_range(get(k))
+        ]
+        if range_fields:
+            flags.append(f"RANGE_PRICE({','.join(range_fields)})")
 
         if unit:
             if unit not in UNIT_MAP.values():
@@ -458,8 +481,13 @@ def main():
 
         calc = qty * price if (qty is not None and price is not None) else None
         # Never subtract across conflicting currencies (would emit a misleading Delta=0)
-        delta = (stated - calc) if (not row_curr_mismatch and stated is not None and calc is not None) else None
-        if qty is None or price is None or (idx["total"] is not None and stated is None):
+        delta = (stated - calc) if (not range_fields and not row_curr_mismatch and stated is not None and calc is not None) else None
+        missing_unranged = (
+            (qty is None and "qty" not in range_fields)
+            or (price is None and "price" not in range_fields)
+            or (idx["total"] is not None and stated is None and "total" not in range_fields)
+        )
+        if missing_unranged:
             flags.append("MISSING_NUMERIC")
         elif delta is not None and abs(delta) > Decimal("0.02"):
             flags.append(f"MATH_MISMATCH({delta:+.2f})")

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for audit_factory_quote.py."""
 from __future__ import annotations
+import csv
 import subprocess
 import sys
 import tempfile
@@ -115,6 +116,47 @@ class TestFactoryQuoteAuditor(unittest.TestCase):
             self.assertEqual(rows[1][4], "pcs")
             self.assertEqual(rows[2][4], "ctn")
             self.assertIn("MIXED_IMPLICIT_CURRENCY(bare->CNY)", rows[2][10])
+
+
+    def test_numeric_ranges_flag_and_skip_delta(self):
+        cases = [
+            ["KX-301", "100", "4.20-4.50", "420"],
+            ["KX-302", "100", "USD 4.20~4.50", "420"],
+            ["KX-303", "100", "4.20 - 4.50", "420"],
+            ["KX-304", "100-200", "4.20", "420"],
+            ["KX-305", "100", "4.20", "420~450"],
+            ["KX-306", "100", "(含13%专票) USD4.20", "420"],
+            ["KX-307", "1", "-4.20", "-4.20"],
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            src = tmp_path / "ranges.csv"
+            out = tmp_path / "ranges_audit.xlsx"
+            with src.open("w", encoding="utf-8", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(["型号", "数量", "单价 (USD)", "小计 (USD)"])
+                writer.writerows(cases)
+            subprocess.run(
+                [sys.executable, str(Path(afq.__file__).resolve()), str(src), "--out", str(out)],
+                cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", check=True,
+            )
+            wb = openpyxl.load_workbook(out, data_only=True)
+            rows = list(wb["Audit"].iter_rows(values_only=True))[1:]
+            wb.close()
+        expected = ["RANGE_PRICE(price)", "RANGE_PRICE(price)", "RANGE_PRICE(price)",
+                    "RANGE_PRICE(qty)", "RANGE_PRICE(total)"]
+        self.assertEqual(len(rows), len(cases))
+        columns = {"price": 6, "qty": 3, "total": 7}
+        for row, flag in zip(rows, expected):
+            self.assertIn(flag, row[10])
+            self.assertIsNone(row[9])
+            if flag != "RANGE_PRICE(total)":
+                self.assertIsNone(row[8])
+            field = flag.split("(")[1].rstrip(")")
+            self.assertIsNone(row[columns[field]])
+        for row in rows[5:]:
+            self.assertEqual(row[10], "OK")
+            self.assertEqual(row[9], 0)
 
 
 if __name__ == "__main__":
