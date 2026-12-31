@@ -2,6 +2,8 @@
 
 It's a single-file Python 3.10+ CLI utility for auditing Chinese supplier `.xlsx` and `.csv` quotations from WPS or Kingdee. It also checks quoted model codes against a PDF test report before you wire a deposit.
 
+Don't want to install Python? Use the free [browser version](https://zqdesk.trade/tools/factory-quote-auditor/). Paste a table from CSV or Excel for a quick check. Everything runs locally in your browser, and no files are uploaded.
+
 ## What it catches
 
 - **Merged SKU cells**: forward-fills single-column vertical merges only. It doesn't touch horizontal banners or footer rows.
@@ -13,6 +15,14 @@ It's a single-file Python 3.10+ CLI utility for auditing Chinese supplier `.xlsx
 - **GB18030 and UTF-8 BOM CSVs**: tries UTF-8 BOM first, then falls back to GB18030.
 
 ## Quick start
+
+To use just the script, download the single file:
+
+```bash
+curl -O https://raw.githubusercontent.com/dloptimber-cmd/factory-quote-auditor/main/audit_factory_quote.py
+```
+
+If you've already cloned the whole repository, skip that download. The unit tests below need `test_audit_factory_quote.py` from the repository.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
@@ -29,6 +39,8 @@ python3 audit_factory_quote.py supplier.xlsx --sheet "Quotation" --header-row 3 
 ```
 
 If `pypdf` drops characters on Chinese CID-font PDFs, install Poppler and pass `--pdf-backend pdftotext`. You don't need Poppler if you omit `--pdf`.
+
+If Windows can't find `pdftotext`, run `winget install oschwartz10612.Poppler` and restart your terminal, or add Poppler's `Library\bin` folder to PATH.
 
 ## Known limits
 
