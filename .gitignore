@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+demo_quote.xlsx
+demo_report.pdf
+demo_audit.xlsx
+audit_report.xlsx
