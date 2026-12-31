@@ -159,5 +159,42 @@ class TestFactoryQuoteAuditor(unittest.TestCase):
             self.assertEqual(row[9], 0)
 
 
+    def test_multi_price_slash_flags_and_skips_delta(self):
+        cases = [
+            ["KX-401", "100", "不含税4.2/含税4.75", "420"],
+            ["KX-402", "100", "4.2/4.75", "420"],
+            ["KX-403", "100", "USD 4.20 / USD 4.75", "420"],
+            ["KX-404", "100", "不含税4.2／含税4.75", "420"],
+            ["KX-405", "100", "4.20/pcs", "420"],
+            ["KX-406", "100", "(含13%专票) USD4.20/个", "420"],
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            src = tmp_path / "slash.csv"
+            out = tmp_path / "slash_audit.xlsx"
+            with src.open("w", encoding="utf-8", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(["型号", "数量", "单价 (USD)", "小计 (USD)"])
+                writer.writerows(cases)
+            subprocess.run(
+                [sys.executable, str(Path(afq.__file__).resolve()), str(src), "--out", str(out)],
+                cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", check=True,
+            )
+            wb = openpyxl.load_workbook(out, data_only=True)
+            rows = list(wb["Audit"].iter_rows(values_only=True))[1:]
+            wb.close()
+        self.assertEqual(len(rows), len(cases))
+        for row in rows[:4]:
+            self.assertIn("MULTI_PRICE_SLASH", row[10])
+            self.assertNotIn("MISSING_NUMERIC", row[10])
+            self.assertIsNone(row[6])
+            self.assertIsNone(row[8])
+            self.assertIsNone(row[9])
+        for row in rows[4:]:
+            self.assertEqual(row[10], "OK")
+            self.assertEqual(row[6], 4.2)
+            self.assertEqual(row[9], 0)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

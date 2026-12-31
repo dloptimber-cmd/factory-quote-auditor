@@ -113,6 +113,17 @@ def has_numeric_range(val) -> bool:
     return NUMERIC_RANGE_RE.search(PCT_RE.sub(" ", s)) is not None
 
 
+def has_multi_price_slash(val) -> bool:
+    if val is None or isinstance(val, (int, float, Decimal)):
+        return False
+    s = unicodedata.normalize("NFKC", str(val))
+    if "/" not in s:
+        return False
+    cleaned = PCT_RE.sub(" ", s)
+    parts = [p for p in cleaned.split("/") if NUM_RE.search(p)]
+    return len(parts) >= 2
+
+
 def parse_money(val):
     if val is None:
         return None, None
@@ -120,7 +131,7 @@ def parse_money(val):
     if not s or s.upper() in {"-", "N/A", "TBD", "***"}:
         return None, None
     curr = detect_currency(s)
-    if has_numeric_range(s):
+    if has_numeric_range(s) or has_multi_price_slash(s):
         return None, curr
     cleaned = PCT_RE.sub(" ", s)
     num_str = None
@@ -456,6 +467,9 @@ def main():
         ]
         if range_fields:
             flags.append(f"RANGE_PRICE({','.join(range_fields)})")
+        slash_price = has_multi_price_slash(price_raw)
+        if slash_price:
+            flags.append("MULTI_PRICE_SLASH")
 
         if unit:
             if unit not in UNIT_MAP.values():
@@ -481,10 +495,10 @@ def main():
 
         calc = qty * price if (qty is not None and price is not None) else None
         # Never subtract across conflicting currencies (would emit a misleading Delta=0)
-        delta = (stated - calc) if (not range_fields and not row_curr_mismatch and stated is not None and calc is not None) else None
+        delta = (stated - calc) if (not range_fields and not slash_price and not row_curr_mismatch and stated is not None and calc is not None) else None
         missing_unranged = (
             (qty is None and "qty" not in range_fields)
-            or (price is None and "price" not in range_fields)
+            or (price is None and "price" not in range_fields and not slash_price)
             or (idx["total"] is not None and stated is None and "total" not in range_fields)
         )
         if missing_unranged:
