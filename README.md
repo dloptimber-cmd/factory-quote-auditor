@@ -65,7 +65,12 @@ If Windows can't find `pdftotext`, run `winget install oschwartz10612.Poppler` a
 
 ## Need a manual bilingual check?
 
-If you'd rather not maintain scripts or have multi-sheet Chinese/English quotes, packing lists, and lab PDFs to reconcile before a wire transfer, you can book a fixed-price **$79 48h 1-SKU Pre-Audit** at [zqdesk.trade/tools/factory-quote-auditor/#deep-audit](https://zqdesk.trade/tools/factory-quote-auditor/#deep-audit). You'll receive a written discrepancy log within 48 hours. This service covers document and data cross-checking only and doesn't constitute legal or customs advice.
+If you'd rather not maintain scripts, ZQDesk offers two optional paid checks for Chinese/English supplier documents. The CLI and browser tools remain free to use.
+
+- **[$79 48h 1-SKU Pre-Audit](https://zqdesk.trade/tools/factory-quote-auditor/#deep-audit)**: a single-SKU check with a written discrepancy log delivered within 48 hours.
+- **[$599 10-SKU Pre-Check on Contra](https://contra.com/s/YAUXveUl-10-sku-china-supplier-quote-and-key-page-pdf-pre-check)**: for up to 10 SKUs and 300 rows total across all SKUs. It covers quotes, packing lists or BOMs, and key pages of PDF test reports, delivered within 7 business days.
+
+These services cover document and data cross-checking only. They aren't legal or customs advice.
 
 ## License
 
